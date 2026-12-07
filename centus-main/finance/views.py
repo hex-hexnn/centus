@@ -349,7 +349,8 @@ def recommendations_view(request):
 
     if month_str:
         try:
-            selected_month = date.fromisoformat(month_str)
+            normalized = f"{month_str}-01" if len(month_str) == 7 else month_str
+            selected_month = date.fromisoformat(normalized)
         except ValueError:
             selected_month = None
 
