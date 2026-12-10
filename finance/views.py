@@ -202,7 +202,7 @@ def analysis(request):
     pie_chart = None
     if expenses:
         labels = [item['category__name'] for item in expenses]
-        sizes = [item['sum'] for item in expenses]
+        sizes = [float(item['sum']) for item in expenses]
         
         fig, ax = plt.subplots(figsize=(6, 6))
         ax.pie(sizes, labels=labels, autopct='%1.1f%%', startangle=90)
