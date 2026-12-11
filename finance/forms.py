@@ -13,6 +13,13 @@ class TransactionForm(forms.ModelForm):
             'date': forms.DateInput(attrs={'type': 'date'}),
         }
 
+    def __init__(self, *args, user, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        self.fields["category"].queryset = (
+            Category.objects.filter(user=user)
+        )
+
 # Upewnij się, że ta linia jest "przyklejona" do lewej krawędzi (bez spacji przed 'class')
 class CategoryForm(forms.ModelForm):
     class Meta:
@@ -23,6 +30,16 @@ class CategoryForm(forms.ModelForm):
             'type': 'Rodzaj (Wpływ/Wydatek)'
         }
 
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+
+        if self.instance.pk is not None:
+            if (
+                Transaction.objects.filter(category=self.instance).exists()
+                or BudgetLimit.objects.filter(category=self.instance).exists()
+            ):
+                self.fields["type"].disabled = True
+
 class SubscriptionForm(forms.ModelForm):
     class Meta:
         model = Subscription
@@ -30,7 +47,7 @@ class SubscriptionForm(forms.ModelForm):
         widgets = {
             'payment_day': forms.NumberInput(attrs={'min': 1, 'max': 31}),
         }
-        
+
 class BudgetLimitForm(forms.ModelForm):
     # Użytkownik wybiera miesiąc (YYYY-MM), a my zamieniamy na pierwszy dzień miesiąca
     month = forms.DateField(
@@ -48,11 +65,11 @@ class BudgetLimitForm(forms.ModelForm):
             "limit_amount": forms.NumberInput(attrs={"class": "form-control", "step": "0.01"}),
         }
 
-    def __init__(self, *args, **kwargs):
+    def __init__(self, *args, user, **kwargs):
         super().__init__(*args, **kwargs)
 
         # Limity sensownie ustawiać tylko dla wydatków
-        self.fields["category"].queryset = Category.objects.filter(type="EXPENSE")
+        self.fields["category"].queryset = Category.objects.filter(type="EXPENSE", user=user)
 
         # jeśli edytujemy istniejący rekord, to month pokaż jako YYYY-MM
         if self.instance and self.instance.pk and self.instance.month:

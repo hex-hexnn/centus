@@ -17,6 +17,8 @@ from finance.recommendations import get_savings_recommendations
 from finance.models import BudgetLimit
 from finance.forms import BudgetLimitForm
 from django.contrib import messages
+from django.db import IntegrityError, transaction
+from django.db.models.deletion import RestrictedError
 
 
 @login_required
@@ -76,7 +78,7 @@ def transaction_list(request):
 @login_required
 def transaction_create(request):
     if request.method == 'POST':
-        form = TransactionForm(request.POST)
+        form = TransactionForm(request.POST, user=request.user)
         if form.is_valid():
             # commit=False tworzy obiekt w pamięci, ale jeszcze nie w bazie
             transaction = form.save(commit=False)
@@ -85,7 +87,7 @@ def transaction_create(request):
             transaction.save()  # Teraz zapisujemy do bazy
             return redirect('transaction_list')
     else:
-        form = TransactionForm()
+        form = TransactionForm(user=request.user)
 
     return render(request, 'finance/transaction_form.html', {'form': form})
 
@@ -107,7 +109,7 @@ def register(request):
 @login_required
 def category_list(request):
     # Pobieramy wszystkie kategorie
-    categories = Category.objects.all()
+    categories = Category.objects.filter(user=request.user)
     return render(request, 'finance/category_list.html', {'categories': categories})
 
 
@@ -115,9 +117,25 @@ def category_list(request):
 def category_create(request):
     if request.method == 'POST':
         form = CategoryForm(request.POST)
+
         if form.is_valid():
-            form.save()
-            return redirect('category_list')  # Po sukcesie wracamy do listy kategorii
+            category = form.save(commit=False)
+            category.user = request.user
+
+            try:
+                with transaction.atomic():
+                    category.save()
+
+            except IntegrityError:
+                form.add_error(
+                    "name",
+                    "Nie udało się zapisać kategorii. "
+                    "Sprawdź, czy taka kategoria już istnieje."
+                )
+
+            else:
+                return redirect('category_list')
+
     else:
         form = CategoryForm()
 
@@ -127,15 +145,30 @@ def category_create(request):
 @login_required
 def category_update(request, pk):
     # Pobieramy konkretną kategorię po ID (pk) lub zwracamy błąd 404
-    category = get_object_or_404(Category, pk=pk)
+    category = get_object_or_404(
+    Category,
+    pk=pk,
+    user=request.user
+)
 
     if request.method == 'POST':
         # Tu jest MAGIA: instance=category mówi formularzowi:
         # "Weź dane z request.POST, ale nadpisz nimi ten konkretny obiekt z bazy"
         form = CategoryForm(request.POST, instance=category)
         if form.is_valid():
-            form.save()
-            return redirect('category_list')
+            try:
+                with transaction.atomic():
+                    form.save()
+
+            except IntegrityError:
+                form.add_error(
+                    "name",
+                    "Nie udało się zapisać kategorii. "
+                    "Sprawdź, czy taka kategoria już istnieje."
+        )
+
+            else:
+                 return redirect('category_list')
     else:
         # Wypełniamy formularz aktualnymi danymi z bazy
         form = CategoryForm(instance=category)
@@ -146,12 +179,32 @@ def category_update(request, pk):
 
 @login_required
 def category_delete(request, pk):
-    category = get_object_or_404(Category, pk=pk)
+    category = get_object_or_404(
+    Category,
+    pk=pk,
+    user=request.user
+)
 
     if request.method == 'POST':
-        # Jeśli użytkownik potwierdził usunięcie przyciskiem (metoda POST)
-        category.delete()
-        return redirect('category_list')
+        if (
+            Transaction.objects.filter(category=category).exists()
+            or BudgetLimit.objects.filter(category=category).exists()
+        ):
+            messages.error(
+                request,
+                "Nie można usunąć kategorii, która jest używana."
+            )
+            return redirect('category_list')
+
+        try:
+            category.delete()
+        except RestrictedError:
+            messages.error(
+                request,
+                "Nie można usunąć używanej kategorii."
+        )
+
+    return redirect('category_list')
 
     # Jeśli wszedł tylko na stronę (GET), pytamy czy na pewno
     return render(request, 'finance/category_confirm_delete.html', {'category': category})
@@ -165,13 +218,13 @@ def transaction_update(request, pk):
 
     if request.method == 'POST':
         # KROK 2: Wypełniamy formularz danymi z POST, nadpisując obiekt z bazy (instance)
-        form = TransactionForm(request.POST, instance=transaction)
+        form = TransactionForm(request.POST, instance=transaction, user=request.user)
         if form.is_valid():
             form.save()
             return redirect('transaction_list')  # Powrót do pulpitu
     else:
         # KROK 3: Jeśli to GET (wejście na stronę), wyświetlamy formularz wypełniony danymi
-        form = TransactionForm(instance=transaction)
+        form = TransactionForm(instance=transaction, user=request.user)
 
     # Reużywamy szablonu transaction_form.html! Nie musisz tworzyć nowego.
     return render(request, 'finance/transaction_form.html', {'form': form})
@@ -368,7 +421,7 @@ def budget_limits_list(request):
 @login_required
 def budget_limit_create(request):
     if request.method == "POST":
-        form = BudgetLimitForm(request.POST)
+        form = BudgetLimitForm(request.POST, user=request.user)
         if form.is_valid():
             obj = form.save(commit=False)
             obj.user = request.user
@@ -380,7 +433,7 @@ def budget_limit_create(request):
                 # najczęściej poleci unique_together (ten sam user+category+miesiąc)
                 messages.error(request, "Limit dla tej kategorii i miesiąca już istnieje. Edytuj istniejący.")
     else:
-        form = BudgetLimitForm()
+        form = BudgetLimitForm(user=request.user)
 
     return render(request, "finance/budget_limit_form.html", {"form": form, "title": "Dodaj limit"})
 
@@ -390,13 +443,13 @@ def budget_limit_update(request, pk):
     obj = get_object_or_404(BudgetLimit, pk=pk, user=request.user)
 
     if request.method == "POST":
-        form = BudgetLimitForm(request.POST, instance=obj)
+        form = BudgetLimitForm(request.POST, instance=obj, user=request.user)
         if form.is_valid():
             form.save()
             messages.success(request, "Limit zaktualizowany.")
             return redirect("budget_limits")
     else:
-        form = BudgetLimitForm(instance=obj)
+        form = BudgetLimitForm(instance=obj, user=request.user)
 
     return render(request, "finance/budget_limit_form.html", {"form": form, "title": "Edytuj limit"})
 
