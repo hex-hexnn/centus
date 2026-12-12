@@ -1,43 +1,72 @@
 {% extends 'base.html' %}
 
+{% block title %}Kategorie — Centus{% endblock %}
+
 {% block content %}
-<div class="d-flex justify-content-between align-items-center mb-4">
-    <h2>Kategorie</h2>
-    <a href="{% url 'category_create' %}" class="btn btn-primary">+ Nowa Kategoria</a>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <h1 class="h2 fw-bold mb-0">Kategorie</h1>
+    <div class="d-flex gap-2">
+        {% if not categories %}
+        <form action="{% url 'category_seed_defaults' %}" method="post" class="d-inline">
+            {% csrf_token %}
+            <button type="submit" class="btn btn-outline-primary">
+                <i class="bi bi-magic me-1"></i> Dodaj domyślne kategorie
+            </button>
+        </form>
+        {% endif %}
+        <a href="{% url 'category_create' %}" class="btn btn-primary">
+            <i class="bi bi-plus-lg me-1"></i> Nowa kategoria
+        </a>
+    </div>
 </div>
 
 <div class="row">
-    <div class="col-md-8">
-        <table class="table table-bordered">
-            <thead class="table-light">
-                <tr>
-                    <th>Nazwa</th>
-                    <th>Typ</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for category in categories %}
-                <tr>
-                    <td>{{ category.name }}</td>
-                    <td>
-                        {% if category.type == 'INCOME' %}
-                            <span class="badge bg-success">Wpływ</span>
-                        {% else %}
-                            <span class="badge bg-danger">Wydatek</span>
-                        {% endif %}
-                    </td>
-                    <td>
-                        <a href="{% url 'category_update' category.id %}" class="btn btn-sm btn-warning">Edytuj</a>
-                        <a href="{% url 'category_delete' category.id %}" class="btn btn-sm btn-danger">Usuń</a>
-                    </td>
-                </tr>
-                {% empty %}
-                <tr>
-                    <td colspan="2" class="text-center">Brak kategorii. Dodaj pierwszą!</td>
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+    <div class="col-lg-8">
+        <div class="card shadow-sm">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0 align-middle">
+                        <thead class="thead-subtle">
+                            <tr>
+                                <th scope="col">Nazwa</th>
+                                <th scope="col">Typ</th>
+                                <th scope="col" class="text-end">Akcje</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for category in categories %}
+                            <tr>
+                                <td class="fw-semibold">{{ category.name }}</td>
+                                <td>
+                                    {% if category.type == 'INCOME' %}
+                                        <span class="badge bg-success">Dochód</span>
+                                    {% else %}
+                                        <span class="badge bg-danger">Wydatek</span>
+                                    {% endif %}
+                                </td>
+                                <td class="text-end">
+                                    <div class="btn-group btn-group-sm">
+                                        <a href="{% url 'category_update' category.id %}" class="btn btn-outline-secondary" aria-label="Edytuj kategorię {{ category.name }}">
+                                            <i class="bi bi-pencil"></i>
+                                        </a>
+                                        <a href="{% url 'category_delete' category.id %}" class="btn btn-outline-danger" aria-label="Usuń kategorię {{ category.name }}">
+                                            <i class="bi bi-trash"></i>
+                                        </a>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% empty %}
+                            <tr>
+                                <td colspan="3" class="text-center py-4 text-muted">
+                                    Brak kategorii. Utwórz własną kategorię lub kliknij „Dodaj domyślne kategorie”.
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
     </div>
 </div>
 {% endblock %}

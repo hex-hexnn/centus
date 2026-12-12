@@ -1,6 +1,12 @@
 venv/
+.venv/
 __pycache__/
-*.pyc
+*.py[cod]
 db.sqlite3
+*.sql
 .DS_Store
 .env
+.idea/
+.impeccable/
+media/
+staticfiles/

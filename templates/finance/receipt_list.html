@@ -1,0 +1,146 @@
+{% extends 'base.html' %}
+
+{% block title %}Paragony do zaksięgowania — Centus{% endblock %}
+
+{% block content %}
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h1 class="h2 fw-bold mb-0"><i class="bi bi-receipt me-2"></i>Paragony do zaksięgowania</h1>
+        <small class="text-muted">Zweryfikuj dane odczytane przez AI i zatwierdź wydatek w budżecie</small>
+    </div>
+    <a href="{% url 'upload_receipt' %}" class="btn btn-success">
+        <i class="bi bi-camera me-1"></i> Wgraj nowy paragon
+    </a>
+</div>
+
+{% if receipts %}
+    <div class="row g-4">
+        {% for receipt in receipts %}
+            <div class="col-12">
+                <div class="card shadow-sm">
+                    <div class="card-header surface-2 d-flex flex-wrap justify-content-between align-items-center gap-2">
+                        <div class="d-flex align-items-center gap-2">
+                            <span class="small">Wgrano: <strong>{{ receipt.object.uploaded_at|date:"Y-m-d H:i" }}</strong></span>
+                            {% if receipt.object.is_processed %}
+                                <span class="badge text-bg-success"><i class="bi bi-stars me-1"></i>Odczytano przez AI</span>
+                            {% else %}
+                                <span class="badge text-bg-warning">Wymaga ręcznego uzupełnienia</span>
+                            {% endif %}
+                        </div>
+                        <div class="d-flex gap-2">
+                            {% if ai_configured %}
+                            <form action="{% url 'receipt_reanalyze' receipt.object.pk %}" method="post" class="d-inline">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-outline-primary">
+                                    <i class="bi bi-arrow-clockwise me-1"></i>Ponów OCR AI
+                                </button>
+                            </form>
+                            {% endif %}
+                            <form action="{% url 'receipt_delete' receipt.object.pk %}" method="post" class="d-inline">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-sm btn-outline-danger">
+                                    <i class="bi bi-trash me-1"></i>Usuń
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+
+                    <div class="card-body">
+                        <div class="row g-4">
+                            <div class="col-lg-5">
+                                {% if receipt.object.image %}
+                                <div class="mb-3 text-center">
+                                    <a href="{{ receipt.object.image.url }}" target="_blank" rel="noopener">
+                                        <img src="{{ receipt.object.image.url }}"
+                                             alt="Zdjęcie paragonu z dnia {{ receipt.object.uploaded_at|date:'Y-m-d' }}"
+                                             class="img-fluid rounded border"
+                                             style="max-height: 220px; object-fit: contain;">
+                                    </a>
+                                </div>
+                                {% endif %}
+
+                                <h2 class="h6 fw-semibold mb-2">Odczytany tekst OCR:</h2>
+                                <div class="surface-2 p-3 rounded border small" style="max-height: 200px; overflow-y: auto; font-family: monospace;">
+                                    {% if receipt.lines %}
+                                        {% for line in receipt.lines %}
+                                            <div>{{ line }}</div>
+                                        {% endfor %}
+                                    {% else %}
+                                        <span class="text-muted">Brak odczytanego tekstu z obrazu.</span>
+                                    {% endif %}
+                                </div>
+                            </div>
+
+                            <div class="col-lg-7">
+                                <h2 class="h6 fw-semibold text-success mb-3">Zaksięguj paragon jako wydatek:</h2>
+
+                                {% if receipt.object.ai_justification %}
+                                <div class="alert alert-info py-2 px-3 small mb-3">
+                                    <i class="bi bi-robot me-1"></i> <strong>Sugestia AI:</strong> {{ receipt.object.ai_justification }}
+                                </div>
+                                {% endif %}
+
+                                <form method="post" action="{% url 'receipt_list' %}" class="row g-3">
+                                    {% csrf_token %}
+                                    <input type="hidden" name="receipt_id" value="{{ receipt.object.id }}">
+
+                                    <div class="col-md-7">
+                                        <label class="form-label" for="desc-{{ receipt.object.id }}">Opis wydatku</label>
+                                        <input id="desc-{{ receipt.object.id }}" type="text" name="description" class="form-control"
+                                               value="{{ receipt.object.suggested_description }}"
+                                               placeholder="np. Biedronka — zakupy spożywcze" required>
+                                    </div>
+                                    <div class="col-md-5">
+                                        <label class="form-label" for="amt-{{ receipt.object.id }}">Kwota (PLN)</label>
+                                        <input id="amt-{{ receipt.object.id }}" type="number" step="0.01" min="0.01" name="amount" class="form-control"
+                                               value="{% if receipt.object.suggested_amount %}{{ receipt.object.suggested_amount|stringformat:'.2f' }}{% endif %}"
+                                               placeholder="0.00" required>
+                                    </div>
+                                    <div class="col-md-7">
+                                        <label class="form-label" for="cat-{{ receipt.object.id }}">Kategoria wydatku</label>
+                                        <select id="cat-{{ receipt.object.id }}" name="category" class="form-select" required>
+                                            <option value="" disabled {% if not receipt.object.suggested_category %}selected{% endif %}>-- Wybierz kategorię --</option>
+                                            {% for cat in categories %}
+                                                <option value="{{ cat.id }}"
+                                                    {% if receipt.object.suggested_category_id == cat.id %}selected{% endif %}>
+                                                    {{ cat.name }}
+                                                </option>
+                                            {% endfor %}
+                                        </select>
+                                        {% if not categories %}
+                                        <div class="form-text">
+                                            Brak kategorii wydatków — <a href="{% url 'category_create' %}">utwórz pierwszą kategorię</a>.
+                                        </div>
+                                        {% endif %}
+                                    </div>
+                                    <div class="col-md-5">
+                                        <label class="form-label" for="dt-{{ receipt.object.id }}">Data zakupu</label>
+                                        <input id="dt-{{ receipt.object.id }}" type="date" name="date" class="form-control"
+                                               value="{{ receipt.default_date }}" required>
+                                    </div>
+                                    <div class="col-12 text-end mt-3">
+                                        <button type="submit" class="btn btn-primary" {% if not categories %}disabled{% endif %}>
+                                            <i class="bi bi-check2-circle me-1"></i> Dodaj wydatek do budżetu
+                                        </button>
+                                    </div>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        {% endfor %}
+    </div>
+{% else %}
+    <div class="card shadow-sm text-center py-5">
+        <div class="card-body">
+            <i class="bi bi-receipt text-muted display-5 d-block mb-3"></i>
+            <h2 class="h5">Brak oczekujących paragonów</h2>
+            <p class="text-muted mb-3">Wgraj zdjęcie paragonu, aby automatycznie rozpoznać kwotę i kategorię zakupów.</p>
+            <a href="{% url 'upload_receipt' %}" class="btn btn-success">
+                <i class="bi bi-camera me-1"></i> Wgraj pierwszy paragon
+            </a>
+        </div>
+    </div>
+{% endif %}
+{% endblock %}

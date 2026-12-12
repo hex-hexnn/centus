@@ -1,43 +1,226 @@
 {% extends 'base.html' %}
 
-{% block title %}Analizy i Statystyki{% endblock %}
+{% block title %}Analizy i Statystyki — Centus{% endblock %}
 
 {% block content %}
-<h2 class="mb-4">Analiza Finansowa</h2>
+<h1 class="h2 fw-bold mb-4">Analiza finansowa</h1>
 
-<div class="row">
-    <div class="col-md-6 mb-4">
-        <div class="card shadow">
+<div class="row g-4">
+    <div class="col-md-6">
+        <div class="card shadow-sm h-100">
             <div class="card-header bg-primary text-white">
-                Struktura Wydatków
+                <h2 class="h6 mb-0">Struktura wydatków według kategorii</h2>
             </div>
-            <div class="card-body text-center">
-                {% if pie_chart %}
-                    <img src="data:image/png;base64,{{ pie_chart }}" alt="Wykres kołowy" class="img-fluid">
+            <div class="card-body d-flex align-items-center justify-content-center">
+                {% if pie_data %}
+                <div class="chart-box mx-auto" style="max-width: 340px; height: 300px;">
+                    <canvas id="pieChart" role="img" aria-label="Wykres kołowy: struktura wydatków według kategorii"></canvas>
+                </div>
                 {% else %}
-                    <p class="text-muted mt-3">Brak danych o wydatkach do wyświetlenia.</p>
+                <p class="text-muted text-center my-4">Brak danych o wydatkach do wyświetlenia.</p>
                 {% endif %}
             </div>
         </div>
     </div>
 
-    <div class="col-md-6 mb-4">
-        <div class="card shadow">
-            <div class="card-header bg-dark text-white">
-                Przychody vs Wydatki (Miesięcznie)
+    <div class="col-md-6">
+        <div class="card shadow-sm h-100">
+            <div class="card-header surface-2">
+                <h2 class="h6 mb-0">Przychody vs wydatki (miesięcznie)</h2>
             </div>
-            <div class="card-body text-center">
-                {% if bar_chart %}
-                    <img src="data:image/png;base64,{{ bar_chart }}" alt="Wykres słupkowy" class="img-fluid">
+            <div class="card-body d-flex align-items-center justify-content-center">
+                {% if bar_data %}
+                <div class="chart-box mx-auto" style="max-width: 480px; height: 300px;">
+                    <canvas id="barChart" role="img" aria-label="Wykres słupkowy: przychody i wydatki w kolejnych miesiącach"></canvas>
+                </div>
                 {% else %}
-                    <p class="text-muted mt-3">Brak wystarczających danych do wyświetlenia historii.</p>
+                <p class="text-muted text-center my-4">Brak wystarczających danych do wyświetlenia historii.</p>
                 {% endif %}
             </div>
         </div>
     </div>
 </div>
 
-<div class="text-center mt-3">
-    <a href="{% url 'transaction_list' %}" class="btn btn-secondary">Wróć do Pulpitu</a>
+{% if pie_data or bar_data %}
+<div class="row g-4 mt-1">
+    {% if pie_data %}
+    <div class="col-md-6">
+        <div class="card shadow-sm">
+            <div class="card-header">Dane: struktura wydatków</div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0 align-middle">
+                        <thead class="thead-subtle">
+                            <tr>
+                                <th scope="col">Kategoria</th>
+                                <th scope="col" class="text-end">Kwota</th>
+                                <th scope="col" class="text-end">Udział</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in pie_data %}
+                            <tr>
+                                <td>{{ item.label }}</td>
+                                <td class="text-end">{{ item.value|floatformat:2 }} PLN</td>
+                                <td class="text-end">{{ item.pct|floatformat:1 }}%</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if bar_data %}
+    <div class="col-md-6">
+        <div class="card shadow-sm">
+            <div class="card-header">Dane: bilans miesięczny</div>
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-sm mb-0 align-middle">
+                        <thead class="thead-subtle">
+                            <tr>
+                                <th scope="col">Miesiąc</th>
+                                <th scope="col" class="text-end">Przychody</th>
+                                <th scope="col" class="text-end">Wydatki</th>
+                                <th scope="col" class="text-end">Bilans</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in bar_data %}
+                            <tr>
+                                <td>{{ item.month }}</td>
+                                <td class="text-end text-success">{{ item.income|floatformat:2 }} PLN</td>
+                                <td class="text-end text-danger">{{ item.expense|floatformat:2 }} PLN</td>
+                                <td class="text-end fw-semibold {% if item.balance >= 0 %}text-success{% else %}text-danger{% endif %}">
+                                    {{ item.balance|floatformat:2 }} PLN
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+    {% endif %}
 </div>
+{% endif %}
+
+<div class="text-center mt-4">
+    <a href="{% url 'transaction_list' %}" class="btn btn-secondary">Wróć do pulpitu</a>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+{% if pie_data or bar_data %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"
+        integrity="sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4" crossorigin="anonymous"></script>
+{{ pie_data|json_script:"pie-data" }}
+{{ bar_data|json_script:"bar-data" }}
+<script>
+(function () {
+    function getThemeColors() {
+        var dark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
+        return {
+            tick: dark ? '#94a3b8' : '#64748b',
+            grid: dark ? 'rgba(148,163,184,0.18)' : 'rgba(15,23,42,0.08)',
+            border: dark ? '#111c30' : '#ffffff'
+        };
+    }
+
+    function buildPalette(count) {
+        var base = ['#0d6efd', '#6f42c1', '#198754', '#fd7e14', '#20c997', '#d63384', '#ffc107', '#0dcaf0', '#6c757d', '#dc3545'];
+        var result = [];
+        for (var i = 0; i < count; i++) {
+            if (i < base.length) {
+                result.push(base[i]);
+            } else {
+                var hue = (i * 137.508) % 360;
+                result.push('hsl(' + hue.toFixed(0) + ', 68%, 52%)');
+            }
+        }
+        return result;
+    }
+
+    Chart.defaults.font.family = 'system-ui, -apple-system, "Segoe UI", Roboto, sans-serif';
+    var fmt = function (v) { return Number(v).toLocaleString('pl-PL', { minimumFractionDigits: 2 }) + ' PLN'; };
+    var tc = getThemeColors();
+    var pieChart = null;
+    var barChart = null;
+
+    var pieEl = document.getElementById('pie-data');
+    if (pieEl && document.getElementById('pieChart')) {
+        var pie = JSON.parse(pieEl.textContent);
+        if (pie && pie.length) {
+            pieChart = new Chart(document.getElementById('pieChart'), {
+                type: 'doughnut',
+                data: {
+                    labels: pie.map(function (d) { return d.label; }),
+                    datasets: [{
+                        data: pie.map(function (d) { return d.value; }),
+                        backgroundColor: buildPalette(pie.length),
+                        borderWidth: 2,
+                        borderColor: tc.border
+                    }]
+                },
+                options: {
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { color: tc.tick, boxWidth: 12, padding: 12 } },
+                        tooltip: { callbacks: { label: function (c) { return ' ' + c.label + ': ' + fmt(c.parsed) + ' (' + pie[c.dataIndex].pct.toFixed(1) + '%)'; } } }
+                    }
+                }
+            });
+        }
+    }
+
+    var barEl = document.getElementById('bar-data');
+    if (barEl && document.getElementById('barChart')) {
+        var bar = JSON.parse(barEl.textContent);
+        if (bar && bar.length) {
+            barChart = new Chart(document.getElementById('barChart'), {
+                type: 'bar',
+                data: {
+                    labels: bar.map(function (d) { return d.month; }),
+                    datasets: [
+                        { label: 'Przychody', data: bar.map(function (d) { return d.income; }), backgroundColor: '#198754', borderRadius: 4, maxBarThickness: 28 },
+                        { label: 'Wydatki', data: bar.map(function (d) { return d.expense; }), backgroundColor: '#dc3545', borderRadius: 4, maxBarThickness: 28 }
+                    ]
+                },
+                options: {
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { labels: { color: tc.tick, boxWidth: 12, padding: 12 } },
+                        tooltip: { callbacks: { label: function (c) { return ' ' + c.dataset.label + ': ' + fmt(c.parsed.y); } } }
+                    },
+                    scales: {
+                        x: { ticks: { color: tc.tick }, grid: { display: false } },
+                        y: { beginAtZero: true, ticks: { color: tc.tick }, grid: { color: tc.grid } }
+                    }
+                }
+            });
+        }
+    }
+
+    window.addEventListener('centus:themechange', function () {
+        var next = getThemeColors();
+        if (pieChart) {
+            pieChart.data.datasets[0].borderColor = next.border;
+            pieChart.options.plugins.legend.labels.color = next.tick;
+            pieChart.update();
+        }
+        if (barChart) {
+            barChart.options.plugins.legend.labels.color = next.tick;
+            barChart.options.scales.x.ticks.color = next.tick;
+            barChart.options.scales.y.ticks.color = next.tick;
+            barChart.options.scales.y.grid.color = next.grid;
+            barChart.update();
+        }
+    });
+})();
+</script>
+{% endif %}
 {% endblock %}

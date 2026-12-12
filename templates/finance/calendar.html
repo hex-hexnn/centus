@@ -1,84 +1,167 @@
 {% extends 'base.html' %}
 {% load crispy_forms_tags %}
 
-{% block title %}Kalendarz Finansowy{% endblock %}
+{% block title %}Kalendarz Finansowy — Centus{% endblock %}
 
 {% block content %}
-<div class="row mb-4">
+<div class="row mb-4 align-items-end g-3">
     <div class="col-md-8">
-        <h2>🗓️ Kalendarz: {{ month_name }} {{ current_year }}</h2>
+        <h1 class="h2 fw-bold mb-2">
+            <i class="bi bi-calendar-event me-2"></i>{{ month_name }} {{ current_year }}
+        </h1>
         <div class="btn-group">
-            <a href="?month={{ current_month|add:'-1' }}" class="btn btn-outline-primary">&laquo; Poprzedni</a>
-            <a href="?month={{ current_month|add:'1' }}" class="btn btn-outline-primary">Następny &raquo;</a>
+            <a href="?month={{ prev_month }}&year={{ prev_year }}" class="btn btn-outline-primary">&laquo; Poprzedni</a>
+            <a href="{% url 'calendar' %}" class="btn btn-outline-secondary">Dzisiaj</a>
+            <a href="?month={{ next_month }}&year={{ next_year }}" class="btn btn-outline-primary">Następny &raquo;</a>
         </div>
     </div>
-    <div class="col-md-4 text-end">
+    <div class="col-md-4 text-md-end">
         <button class="btn btn-success" data-bs-toggle="modal" data-bs-target="#subModal">
-            + Dodaj Subskrypcję
+            <i class="bi bi-plus-lg me-1"></i> Dodaj subskrypcję
         </button>
     </div>
 </div>
 
-<div class="card shadow">
+<div class="card shadow-sm mb-4">
     <div class="card-body p-0">
-        <table class="table table-bordered text-center mb-0" style="table-layout: fixed;">
-            <thead class="bg-light">
-                <tr>
-                    <th>Pon</th><th>Wt</th><th>Śr</th><th>Czw</th><th>Pt</th><th>Sob</th><th>Ndz</th>
-                </tr>
-            </thead>
-            <tbody>
-                {% for week in calendar_weeks %}
-                <tr>
-                    {% for day in week %}
-                        <td class="align-top" style="height: 120px; width: 14%;">
-                            {% if day != 0 %}
-                                <div class="fw-bold mb-2">{{ day }}</div>
-
-                                {% for key, events in days_data.items %}
-                                    {% if key == day %}
-                                        {% for event in events %}
-                                            <div class="badge w-100 mb-1 text-truncate
-                                                {% if event.type == 'sub' %}bg-info text-dark
-                                                {% elif event.is_income %}bg-success
-                                                {% else %}bg-danger{% endif %}"
-                                                title="{{ event.name }}: {{ event.amount }} zł">
-
-                                                {% if event.type == 'sub' %}🔄{% endif %}
-                                                {{ event.amount }} zł
-                                            </div>
-                                        {% endfor %}
-                                    {% endif %}
+        <div class="table-responsive">
+            <table class="table table-bordered text-center mb-0" style="table-layout: fixed; min-width: 620px;">
+                <thead class="thead-subtle">
+                    <tr>
+                        <th scope="col">Pon</th>
+                        <th scope="col">Wt</th>
+                        <th scope="col">Śr</th>
+                        <th scope="col">Czw</th>
+                        <th scope="col">Pt</th>
+                        <th scope="col">Sob</th>
+                        <th scope="col">Ndz</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for week in calendar_weeks %}
+                    <tr>
+                        {% for cell in week %}
+                            {% if cell.day != 0 %}
+                            <td class="cal-cell align-top p-1 {% if cell.is_today %}cal-cell-today{% endif %}">
+                                <div class="fw-bold cal-day-num mb-1 {% if cell.is_today %}text-primary{% endif %}">
+                                    {{ cell.day }}
+                                </div>
+                                {% for event in cell.events %}
+                                    <div class="badge w-100 mb-1 text-truncate text-start
+                                        {% if event.type == 'sub' %}bg-info text-dark
+                                        {% elif event.is_income %}bg-success
+                                        {% else %}bg-danger{% endif %}"
+                                        title="{{ event.name }}{% if event.description %} ({{ event.description }}){% endif %}: {{ event.amount|floatformat:2 }} PLN">
+                                        {% if event.type == 'sub' %}<i class="bi bi-arrow-repeat me-1"></i>{% endif %}
+                                        {{ event.name|truncatechars:12 }}: {{ event.amount|floatformat:0 }} zł
+                                    </div>
                                 {% endfor %}
-
+                            </td>
                             {% else %}
-                                <span class="text-muted bg-light d-block h-100"></span>
+                            <td class="cal-cell cal-cell-empty align-top p-1"></td>
                             {% endif %}
-                        </td>
+                        {% endfor %}
+                    </tr>
                     {% endfor %}
-                </tr>
-                {% endfor %}
-            </tbody>
-        </table>
+                </tbody>
+            </table>
+        </div>
     </div>
 </div>
 
-<div class="modal fade" id="subModal" tabindex="-1">
+<div class="card shadow-sm">
+    <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+        <span class="fw-semibold"><i class="bi bi-arrow-repeat me-1"></i> Twoje stałe subskrypcje</span>
+        <span class="badge text-bg-primary">Obciążenie w tym miesiącu: {{ monthly_sub_total|floatformat:2 }} PLN</span>
+    </div>
+    <div class="card-body p-0">
+        {% if subscriptions %}
+        <div class="table-responsive">
+            <table class="table table-hover mb-0 align-middle">
+                <thead class="thead-subtle">
+                    <tr>
+                        <th scope="col">Nazwa</th>
+                        <th scope="col">Dzień płatności</th>
+                        <th scope="col">Cykl</th>
+                        <th scope="col">Kategoria</th>
+                        <th scope="col">Status</th>
+                        <th scope="col" class="text-end">Kwota</th>
+                        <th scope="col" class="text-end">Akcje</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for sub in subscriptions %}
+                    <tr class="{% if not sub.is_active %}opacity-50{% endif %}">
+                        <td class="fw-semibold">{{ sub.name }}</td>
+                        <td>{{ sub.payment_day }}. dzień miesiąca</td>
+                        <td>{{ sub.get_billing_cycle_display }}</td>
+                        <td>{{ sub.category.name|default:"—" }}</td>
+                        <td>
+                            {% if sub.is_active %}
+                                <span class="badge bg-success">Aktywna</span>
+                            {% else %}
+                                <span class="badge bg-secondary">Wstrzymana</span>
+                            {% endif %}
+                        </td>
+                        <td class="text-end fw-bold">{{ sub.amount|floatformat:2 }} PLN</td>
+                        <td class="text-end text-nowrap">
+                            <div class="btn-group btn-group-sm">
+                                <a href="{% url 'subscription_update' sub.pk %}" class="btn btn-outline-secondary" title="Edytuj" aria-label="Edytuj subskrypcję {{ sub.name }}">
+                                    <i class="bi bi-pencil"></i>
+                                </a>
+                                <form action="{% url 'subscription_toggle' sub.pk %}" method="post" class="d-inline">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-outline-primary" title="{% if sub.is_active %}Wstrzymaj{% else %}Wznów{% endif %}" aria-label="Przełącz aktywność subskrypcji {{ sub.name }}">
+                                        <i class="bi {% if sub.is_active %}bi-pause-fill{% else %}bi-play-fill{% endif %}"></i>
+                                    </button>
+                                </form>
+                                <a href="{% url 'subscription_delete' sub.pk %}" class="btn btn-outline-danger" title="Usuń" aria-label="Usuń subskrypcję {{ sub.name }}">
+                                    <i class="bi bi-trash"></i>
+                                </a>
+                            </div>
+                        </td>
+                    </tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+        {% else %}
+        <p class="text-muted text-center py-4 mb-0">Brak zapisanych subskrypcji. Dodaj pierwszą, aby śledzić stałe zobowiązania w kalendarzu.</p>
+        {% endif %}
+    </div>
+</div>
+
+<div class="modal fade" id="subModal" tabindex="-1" aria-labelledby="subModalLabel" aria-hidden="true">
     <div class="modal-dialog">
         <div class="modal-content">
             <div class="modal-header">
-                <h5 class="modal-title">Dodaj stałą subskrypcję</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+                <h2 class="modal-title h5" id="subModalLabel">Dodaj stałą subskrypcję</h2>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Zamknij"></button>
             </div>
             <div class="modal-body">
-                <form method="post">
+                <form method="post" action="?month={{ current_month }}&year={{ current_year }}">
                     {% csrf_token %}
                     {{ form|crispy }}
-                    <button type="submit" class="btn btn-primary mt-3">Zapisz</button>
+                    <div class="d-flex justify-content-end gap-2 mt-3">
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Anuluj</button>
+                        <button type="submit" class="btn btn-primary">Zapisz subskrypcję</button>
+                    </div>
                 </form>
             </div>
         </div>
     </div>
 </div>
+{% endblock %}
 
+{% block extra_js %}
+{% if open_sub_modal %}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var modalEl = document.getElementById('subModal');
+    if (modalEl && window.bootstrap) {
+        new bootstrap.Modal(modalEl).show();
+    }
+});
+</script>
+{% endif %}
 {% endblock %}

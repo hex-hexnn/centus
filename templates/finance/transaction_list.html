@@ -1,115 +1,256 @@
 {% extends 'base.html' %}
 
+{% block title %}Pulpit — Centus{% endblock %}
+
 {% block content %}
-<div class="text-center mb-5">
-    <h1 class="display-5 fw-bold">Twoje transakcje</h1>
-</div>
-
-<div class="row mb-4 g-3">
-    <div class="col-md-3">
-        <div class="card text-white bg-success h-100 shadow-sm">
-            <div class="card-header bg-transparent border-0">Wpływy</div>
-            <div class="card-body">
-                <h4 class="card-title">{{ total_income }} PLN</h4>
-            </div>
-        </div>
+<div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-4">
+    <div>
+        <h1 class="h2 fw-bold mb-0">Twoje transakcje</h1>
+        {% if selected_month %}
+            <small class="text-muted">Okres: {{ selected_month|date:"Y-m" }}</small>
+        {% elif has_active_filters %}
+            <small class="text-muted">Wyniki dla aktywnych filtrów</small>
+        {% else %}
+            <small class="text-muted">Podsumowanie wszystkich operacji</small>
+        {% endif %}
     </div>
-    
-    <div class="col-md-3">
-        <div class="card text-white bg-danger h-100 shadow-sm">
-            <div class="card-header bg-transparent border-0">Wydatki</div>
-            <div class="card-body">
-                <h4 class="card-title">{{ total_expense }} PLN</h4>
-            </div>
-        </div>
-    </div>
-    
-    <div class="col-md-3">
-        <div class="card text-white bg-primary h-100 shadow-sm">
-            <div class="card-header bg-transparent border-0">Bilans</div>
-            <div class="card-body">
-                <h4 class="card-title">{{ balance }} PLN</h4>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-md-3 d-flex align-items-center justify-content-center">
-        <a href="{% url 'transaction_create' %}" class="btn btn-primary btn-lg w-100 h-100 d-flex align-items-center justify-content-center shadow-sm">
-            + Dodaj Transakcję
+    <div class="d-flex gap-2">
+        <a href="{% url 'upload_receipt' %}" class="btn btn-outline-success">
+            <i class="bi bi-camera me-1"></i> Skanuj paragon AI
+        </a>
+        <a href="{% url 'transaction_create' %}" class="btn btn-primary">
+            <i class="bi bi-plus-lg me-1"></i> Dodaj transakcję
         </a>
     </div>
 </div>
 
-<div class="row mt-4">
-    
-    <div class="col-lg-5 mb-4">
-        {% if dashboard_chart %}
-        <div class="card shadow h-100">
-            <div class="card-header text-center">
-                Analiza
+{% if pending_receipts_count > 0 %}
+<div class="alert alert-info d-flex justify-content-between align-items-center shadow-sm">
+    <div>
+        <i class="bi bi-receipt-cutoff me-2"></i>
+        Masz <strong>{{ pending_receipts_count }}</strong> paragon(ów) oczekujących na weryfikację i zaksięgowanie.
+    </div>
+    <a href="{% url 'receipt_list' %}" class="btn btn-sm btn-primary">Przejdź do paragonów</a>
+</div>
+{% endif %}
+
+<div class="row g-3 mb-4">
+    <div class="col-12 col-md-4">
+        <div class="card text-white bg-stat-income h-100 border-0 shadow-sm">
+            <div class="card-header bg-transparent border-0">Wpływy</div>
+            <div class="card-body pt-1">
+                <p class="card-title h4 mb-0">{{ total_income|floatformat:2 }} PLN</p>
             </div>
-            <div class="card-body d-flex align-items-center justify-content-center bg-transparent">
-                <a href="{% url 'analysis' %}" class="d-block text-decoration-none" title="Kliknij, aby zobaczyć szczegóły">
-                    <img src="data:image/png;base64,{{ dashboard_chart }}" 
-                         alt="Wykres bilansu" 
-                         class="img-fluid"
-                         style="transition: transform 0.2s;"
-                         onmouseover="this.style.transform='scale(1.02)'"
-                         onmouseout="this.style.transform='scale(1)'">
+        </div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="card text-white bg-stat-expense h-100 border-0 shadow-sm">
+            <div class="card-header bg-transparent border-0">Wydatki</div>
+            <div class="card-body pt-1">
+                <p class="card-title h4 mb-0">{{ total_expense|floatformat:2 }} PLN</p>
+            </div>
+        </div>
+    </div>
+    <div class="col-12 col-md-4">
+        <div class="card text-white bg-stat-balance h-100 border-0 shadow-sm">
+            <div class="card-header bg-transparent border-0">Bilans</div>
+            <div class="card-body pt-1">
+                <p class="card-title h4 mb-0">{{ balance|floatformat:2 }} PLN</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="card shadow-sm mb-4">
+    <div class="card-body py-3">
+        <form method="get" class="row g-2 align-items-end">
+            <div class="col-12 col-sm-6 col-lg-3">
+                <label for="f-q" class="form-label small text-muted mb-1">Szukaj w opisie lub kategorii</label>
+                <input id="f-q" type="text" name="q" value="{{ search_query }}" class="form-control form-control-sm" placeholder="np. Biedronka, paliwo...">
+            </div>
+            <div class="col-6 col-sm-6 col-lg-2">
+                <label for="f-month" class="form-label small text-muted mb-1">Miesiąc</label>
+                <input id="f-month" type="month" name="month" value="{% if selected_month %}{{ selected_month|date:'Y-m' }}{% endif %}" class="form-control form-control-sm">
+            </div>
+            <div class="col-6 col-sm-6 col-lg-2">
+                <label for="f-type" class="form-label small text-muted mb-1">Rodzaj</label>
+                <select id="f-type" name="type" class="form-select form-select-sm">
+                    <option value="">Wszystkie</option>
+                    <option value="INCOME" {% if selected_type == 'INCOME' %}selected{% endif %}>Dochód</option>
+                    <option value="EXPENSE" {% if selected_type == 'EXPENSE' %}selected{% endif %}>Wydatek</option>
+                </select>
+            </div>
+            <div class="col-12 col-sm-6 col-lg-3">
+                <label for="f-cat" class="form-label small text-muted mb-1">Kategoria</label>
+                <select id="f-cat" name="category" class="form-select form-select-sm">
+                    <option value="">Wszystkie kategorie</option>
+                    {% for cat in categories %}
+                        <option value="{{ cat.id }}" {% if selected_category == cat.id %}selected{% endif %}>{{ cat.name }} ({{ cat.get_type_display }})</option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-12 col-lg-2 d-flex gap-2">
+                <button type="submit" class="btn btn-sm btn-primary w-100">
+                    <i class="bi bi-funnel me-1"></i> Filtruj
+                </button>
+                {% if has_active_filters %}
+                <a href="{% url 'transaction_list' %}" class="btn btn-sm btn-outline-secondary" title="Wyczyść filtry" aria-label="Wyczyść filtry">
+                    <i class="bi bi-x-lg"></i>
                 </a>
+                {% endif %}
+            </div>
+        </form>
+    </div>
+</div>
+
+<div class="row g-4">
+    <div class="col-lg-4">
+        <div class="card shadow-sm h-100">
+            <div class="card-header">Podgląd bilansu</div>
+            <div class="card-body d-flex flex-column align-items-center justify-content-center">
+                {% if has_data %}
+                <div class="chart-box" style="height: 240px;">
+                    <canvas id="dashboardChart" role="img" aria-label="Wykres słupkowy: przychody i wydatki"></canvas>
+                </div>
+                <a href="{% url 'analysis' %}" class="btn btn-sm btn-outline-primary mt-3">Pełna analityka</a>
+                {% else %}
+                <p class="text-muted text-center mb-0">Brak danych do wykresu w wybranym zakresie.</p>
+                {% endif %}
             </div>
         </div>
-        {% else %}
-        <div class="card shadow h-100 d-flex align-items-center justify-content-center p-5">
-            <p class="text-muted">Dodaj transakcje, aby zobaczyć wykres.</p>
-        </div>
-        {% endif %}
     </div>
 
-    <div class="col-lg-7">
-        <div class="card shadow h-100">
-             <div class="card-header">
-                Ostatnie operacje
+    <div class="col-lg-8">
+        <div class="card shadow-sm h-100">
+            <div class="card-header d-flex justify-content-between align-items-center">
+                <span>Historia operacji</span>
+                <span class="badge text-bg-secondary">{{ page_obj.paginator.count }} poz.</span>
             </div>
-            <div class="card-body p-0"> <div class="table-responsive">
-                    <table class="table table-hover table-striped mb-0 align-middle">
-                        <thead class="table-light">
+            <div class="card-body p-0">
+                <div class="table-responsive">
+                    <table class="table table-hover mb-0 align-middle">
+                        <thead class="thead-subtle">
                             <tr>
-                                <th>Data</th>
-                                <th>Kategoria</th>
-                                <th>Kwota</th>
-                                <th class="text-end">Akcje</th>
+                                <th scope="col">Data</th>
+                                <th scope="col">Kategoria</th>
+                                <th scope="col">Opis</th>
+                                <th scope="col" class="text-end">Kwota</th>
+                                <th scope="col" class="text-end">Akcje</th>
                             </tr>
                         </thead>
                         <tbody>
                             {% for transaction in transactions %}
                             <tr>
-                                <td>{{ transaction.date|date:"d M Y" }}</td>
+                                <td class="text-nowrap">{{ transaction.date|date:"Y-m-d" }}</td>
                                 <td>
                                     <span class="badge rounded-pill {% if transaction.category.type == 'INCOME' %}bg-success{% else %}bg-danger{% endif %}">
                                         {{ transaction.category.name }}
                                     </span>
                                 </td>
-                                <td class="fw-bold {% if transaction.category.type == 'INCOME' %}text-success{% else %}text-danger{% endif %}">
-                                    {{ transaction.amount }} PLN
+                                <td class="text-muted small">
+                                    {{ transaction.description|default:"—"|truncatechars:60 }}
                                 </td>
-                                <td class="text-end">
+                                <td class="fw-bold text-end text-nowrap {% if transaction.category.type == 'INCOME' %}text-success{% else %}text-danger{% endif %}">
+                                    {% if transaction.category.type == 'INCOME' %}+{% else %}-{% endif %}{{ transaction.amount|floatformat:2 }} PLN
+                                </td>
+                                <td class="text-end text-nowrap">
                                     <div class="btn-group btn-group-sm">
-                                        <a href="{% url 'transaction_update' transaction.id %}" class="btn btn-outline-secondary">✏️</a>
-                                        <a href="{% url 'transaction_delete' transaction.id %}" class="btn btn-outline-danger">🗑️</a>
+                                        <a href="{% url 'transaction_update' transaction.id %}" class="btn btn-outline-secondary" aria-label="Edytuj transakcję z dnia {{ transaction.date|date:'Y-m-d' }}">
+                                            <i class="bi bi-pencil"></i>
+                                        </a>
+                                        <a href="{% url 'transaction_delete' transaction.id %}" class="btn btn-outline-danger" aria-label="Usuń transakcję z dnia {{ transaction.date|date:'Y-m-d' }}">
+                                            <i class="bi bi-trash"></i>
+                                        </a>
                                     </div>
                                 </td>
                             </tr>
                             {% empty %}
                             <tr>
-                                <td colspan="4" class="text-center py-4">Brak transakcji.</td>
+                                <td colspan="5" class="text-center py-4 text-muted">
+                                    {% if has_active_filters %}
+                                        Brak transakcji spełniających kryteria filtrowania.
+                                    {% else %}
+                                        Brak transakcji. Dodaj pierwszą operację lub zeskanuj paragon!
+                                    {% endif %}
+                                </td>
                             </tr>
                             {% endfor %}
                         </tbody>
                     </table>
                 </div>
             </div>
+
+            {% if page_obj.paginator.num_pages > 1 %}
+            <div class="card-footer d-flex justify-content-between align-items-center">
+                <small class="text-muted">Strona {{ page_obj.number }} z {{ page_obj.paginator.num_pages }}</small>
+                <nav aria-label="Stronicowanie transakcji">
+                    <ul class="pagination pagination-sm mb-0">
+                        {% if page_obj.has_previous %}
+                        <li class="page-item">
+                            <a class="page-link" href="?{% if filter_querystring %}{{ filter_querystring }}&{% endif %}page={{ page_obj.previous_page_number }}">&laquo; Poprzednia</a>
+                        </li>
+                        {% endif %}
+                        {% if page_obj.has_next %}
+                        <li class="page-item">
+                            <a class="page-link" href="?{% if filter_querystring %}{{ filter_querystring }}&{% endif %}page={{ page_obj.next_page_number }}">Następna &raquo;</a>
+                        </li>
+                        {% endif %}
+                    </ul>
+                </nav>
+            </div>
+            {% endif %}
         </div>
     </div>
 </div>
+{% endblock %}
+
+{% block extra_js %}
+{% if has_data %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"
+        integrity="sha384-9nhczxUqK87bcKHh20fSQcTGD4qq5GhayNYSYWqwBkINBhOfQLg/P5HG5lF1urn4" crossorigin="anonymous"></script>
+{{ chart_data|json_script:"dashboard-data" }}
+<script>
+(function () {
+    var data = JSON.parse(document.getElementById('dashboard-data').textContent);
+    function colors() {
+        var dark = document.documentElement.getAttribute('data-bs-theme') === 'dark';
+        return {
+            tick: dark ? '#94a3b8' : '#64748b',
+            grid: dark ? 'rgba(148,163,184,0.18)' : 'rgba(15,23,42,0.08)'
+        };
+    }
+    var c = colors();
+    var chart = new Chart(document.getElementById('dashboardChart'), {
+        type: 'bar',
+        data: {
+            labels: data.labels,
+            datasets: [{
+                data: data.values,
+                backgroundColor: ['#198754', '#dc3545'],
+                borderRadius: 6,
+                maxBarThickness: 72
+            }]
+        },
+        options: {
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false },
+                tooltip: { callbacks: { label: function (ctx) { return ctx.parsed.y.toLocaleString('pl-PL', { minimumFractionDigits: 2 }) + ' PLN'; } } }
+            },
+            scales: {
+                y: { beginAtZero: true, ticks: { color: c.tick }, grid: { color: c.grid } },
+                x: { ticks: { color: c.tick }, grid: { display: false } }
+            }
+        }
+    });
+    window.addEventListener('centus:themechange', function () {
+        var next = colors();
+        chart.options.scales.y.ticks.color = next.tick;
+        chart.options.scales.y.grid.color = next.grid;
+        chart.options.scales.x.ticks.color = next.tick;
+        chart.update();
+    });
+})();
+</script>
+{% endif %}
 {% endblock %}

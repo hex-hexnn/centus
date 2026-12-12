@@ -1,19 +1,20 @@
 {% extends 'base.html' %}
 {% load crispy_forms_tags %}
 
-{% block title %}Rejestracja{% endblock %}
+{% block title %}Rejestracja — Centus{% endblock %}
 
 {% block content %}
 <div class="row justify-content-center mt-5">
-    <div class="col-md-6"> <div class="card shadow">
+    <div class="col-md-6 col-lg-5">
+        <div class="card shadow-sm">
             <div class="card-header bg-success text-white text-center">
-                <h4>Utwórz konto</h4>
+                <h1 class="h5 mb-0">Utwórz nowe konto</h1>
             </div>
             <div class="card-body">
                 <form method="post">
                     {% csrf_token %}
                     {{ form|crispy }}
-                    
+
                     <div class="d-grid gap-2 mt-3">
                         <button type="submit" class="btn btn-success">Zarejestruj się</button>
                     </div>

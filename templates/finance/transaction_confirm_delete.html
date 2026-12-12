@@ -1,21 +1,24 @@
 {% extends 'base.html' %}
 
+{% block title %}Usuń transakcję — Centus{% endblock %}
+
 {% block content %}
 <div class="row justify-content-center mt-5">
     <div class="col-md-6">
-        <div class="card border-danger shadow">
+        <div class="card border-danger shadow-sm">
             <div class="card-header bg-danger text-white">
-                Usuwanie transakcji
+                <i class="bi bi-exclamation-triangle me-1"></i> Usuwanie transakcji
             </div>
             <div class="card-body text-center">
-                <h5 class="card-title">Czy na pewno chcesz usunąć tę transakcję?</h5>
-                
-                <p class="mt-3 mb-4 p-3 bg-light rounded">
+                <h1 class="h5 card-title">Czy na pewno chcesz usunąć tę transakcję?</h1>
+
+                <div class="mt-3 mb-4 p-3 surface-2 rounded border">
                     <strong>{{ transaction.category.name }}</strong><br>
-                    Kwota: {{ transaction.amount }} PLN<br>
-                    Data: {{ transaction.date }}
-                </p>
-                
+                    Kwota: {{ transaction.amount|floatformat:2 }} PLN<br>
+                    Data: {{ transaction.date|date:"Y-m-d" }}
+                    {% if transaction.description %}<br>Opis: {{ transaction.description }}{% endif %}
+                </div>
+
                 <form method="post">
                     {% csrf_token %}
                     <button type="submit" class="btn btn-danger">Tak, usuń bezpowrotnie</button>

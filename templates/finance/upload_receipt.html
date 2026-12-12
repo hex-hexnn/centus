@@ -1,0 +1,87 @@
+{% extends 'base.html' %}
+
+{% block title %}Skanuj Paragon (OCR AI) — Centus{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center mt-3">
+    <div class="col-md-8 col-lg-6">
+        <div class="card shadow-sm">
+            <div class="card-header bg-success text-white py-3">
+                <h1 class="h5 mb-0 d-flex align-items-center">
+                    <i class="bi bi-camera me-2"></i> Wgraj zdjęcie paragonu (OCR AI)
+                </h1>
+            </div>
+            <div class="card-body p-4">
+                {% if ai_configured %}
+                <div class="alert alert-success d-flex align-items-start gap-3 mb-4" role="alert">
+                    <i class="bi bi-stars fs-4"></i>
+                    <div class="small">
+                        <strong>Inteligentne skanowanie Gemini Vision:</strong> Wgraj czytelne zdjęcie paragonu. Model multimodalny automatycznie odczyta pozycje, kwotę całkowitą, datę zakupu oraz dopasuje kategorię wydatków z Twojego konta.
+                    </div>
+                </div>
+                {% else %}
+                <div class="alert alert-warning d-flex align-items-start gap-3 mb-4" role="alert">
+                    <i class="bi bi-exclamation-triangle fs-4"></i>
+                    <div class="small">
+                        <strong>Brak klucza <code>GEMINI_API_KEY</code> w pliku <code>.env</code>:</strong> Możesz wgrać zdjęcie paragonu i zaksięgować je ręcznie, natomiast automatyczne rozpoznawanie tekstu AI aktywuje się po skonfigurowaniu klucza.
+                    </div>
+                </div>
+                {% endif %}
+
+                <form method="post" enctype="multipart/form-data" id="receipt-upload-form">
+                    {% csrf_token %}
+
+                    {% if form.non_field_errors %}
+                        <div class="alert alert-danger">
+                            {% for error in form.non_field_errors %}{{ error }}{% endfor %}
+                        </div>
+                    {% endif %}
+
+                    {% for field in form %}
+                        <div class="mb-4">
+                            <label for="{{ field.id_for_label }}" class="form-label fw-semibold">
+                                {{ field.label }}
+                            </label>
+                            <input type="file"
+                                   name="{{ field.name }}"
+                                   id="{{ field.id_for_label }}"
+                                   class="form-control {% if field.errors %}is-invalid{% endif %}"
+                                   accept="image/*"
+                                   required>
+                            {% if field.errors %}
+                                <div class="invalid-feedback d-block mt-1">
+                                    {% for error in field.errors %}{{ error }}{% endfor %}
+                                </div>
+                            {% endif %}
+                        </div>
+                    {% endfor %}
+
+                    <div class="d-grid gap-2">
+                        <button id="receipt-upload-btn" type="submit" class="btn btn-success btn-lg fw-semibold">
+                            <i class="bi bi-magic me-1"></i> Wyślij paragon do analizy
+                        </button>
+                        <a href="{% url 'receipt_list' %}" class="btn btn-outline-secondary">
+                            Przejdź do listy paragonów
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+(function () {
+    var form = document.getElementById('receipt-upload-form');
+    var btn = document.getElementById('receipt-upload-btn');
+    if (form && btn) {
+        form.addEventListener('submit', function () {
+            btn.disabled = true;
+            btn.innerHTML = '<span class="spinner-border spinner-border-sm me-2" role="status" aria-hidden="true"></span> Analizuję paragon przez AI...';
+        });
+    }
+})();
+</script>
+{% endblock %}

@@ -1,15 +1,30 @@
 {% extends "base.html" %}
-{% block title %}{{ title }}{% endblock %}
+{% load crispy_forms_tags %}
+{% block title %}{{ title }} — Centus{% endblock %}
 
 {% block content %}
-<h2 class="mb-3">{{ title }}</h2>
-
-<form method="post" class="card card-body">
-  {% csrf_token %}
-  {{ form.as_p }}
-  <div class="d-flex gap-2">
-    <button class="btn btn-success" type="submit">Zapisz</button>
-    <a class="btn btn-secondary" href="{% url 'budget_limits' %}">Anuluj</a>
+<div class="row justify-content-center">
+  <div class="col-md-6">
+    <div class="card shadow-sm">
+      <div class="card-header surface-2">
+        <h1 class="h5 mb-0">{{ title }}</h1>
+      </div>
+      <div class="card-body">
+        {% if not has_expense_categories %}
+        <div class="alert alert-warning small">
+          Nie masz jeszcze żadnej kategorii wydatków. <a href="{% url 'category_create' %}" class="alert-link">Utwórz najpierw kategorię wydatków</a>.
+        </div>
+        {% endif %}
+        <form method="post">
+          {% csrf_token %}
+          {{ form|crispy }}
+          <div class="d-grid gap-2 mt-3">
+            <button class="btn btn-success" type="submit" {% if not has_expense_categories %}disabled{% endif %}>Zapisz</button>
+            <a class="btn btn-secondary" href="{% url 'budget_limits' %}">Anuluj</a>
+          </div>
+        </form>
+      </div>
+    </div>
   </div>
-</form>
+</div>
 {% endblock %}
