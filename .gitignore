@@ -10,3 +10,7 @@ db.sqlite3
 .impeccable/
 media/
 staticfiles/
+
+
+# Allow database audit scripts in documentation
+!docs/database/*.sql
