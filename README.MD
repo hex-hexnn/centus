@@ -1,130 +1,292 @@
-# Centus — Aplikacja do Zarządzania Budżetem Domowym
+# Centus — Personal Budget Management Application
 
-**Centus** to nowoczesna, responsywna aplikacja webowa stworzona w frameworku **Django 5**, służąca do kompleksowego zarządzania finansami osobistymi. Łączy ewidencję transakcji, kontrolę limitów miesięcznych, kalendarz stałych subskrypcji oraz interaktywną analitykę (**Chart.js**) z dwoma modułami opartymi na **Google Gemini AI**: cache'owanym doradcą oszczędnościowym oraz multimodalnym skanerem paragonów (OCR).
+## About the Project
 
----
+Centus is a responsive web application for personal finance and household budget management, developed as a collaborative university project at WSB Merito University.
 
-## Kluczowe funkcjonalności
+The application combines transaction management, monthly budget limits, recurring subscriptions, financial analytics, AI-powered savings recommendations and receipt scanning.
 
-- **Pulpit i historia operacji** — podsumowanie wpływów, wydatków i bilansu, filtrowanie po miesiącu, kategorii, rodzaju i opisie, paginacja oraz interaktywny wykres bilansu.
-- **Skanowanie paragonów (Multimodalny OCR AI)** — wgrywanie zdjęć paragonów (walidowanych i skalowanych przez Pillow), automatyczny odczyt tekstu, kwoty, daty, opisu oraz dopasowanie lub utworzenie kategorii wydatków w obrębie konta użytkownika, z formularzem weryfikacji przed zaksięgowaniem.
-- **Rekomendacje oszczędnościowe AI z pamięcią podręczną** — spersonalizowane porady finansowe generowane przez Google Gemini API na podstawie bieżącego i poprzedniego miesiąca, limitów oraz subskrypcji:
-  - **Cache bazodanowy (`CachedRecommendation`)** oparty na skrócie **SHA-256** stanu finansów (natychmiastowe ładowanie bez powielania zapytań do API; automatyczne odświeżenie po zmianie danych lub ręcznie przyciskiem *„Odśwież AI”*).
-  - **Ochrona prywatności (PII)** — automatyczne maskowanie numerów kont (IBAN), adresów e-mail i długich ciągów cyfr przed wysyłką do zewnętrznego API.
-  - **Fallback regułowy** — bezawaryjne przełączenie na lokalny silnik regułowy w przypadku braku klucza API, braku sieci lub limitu zapytań.
-- **Limity budżetowe** — miesięczne limity dla kategorii wydatków z paskami postępu, kwotą wydaną oraz pozostałym budżetem (bez zapytań `N+1`).
-- **Kalendarz finansowy i pełny CRUD subskrypcji** — obsługa cykli miesięcznych i rocznych, wstrzymywania/wznawiania subskrypcji oraz automatyczne dopasowanie dni płatności `29–31` w krótszych miesiącach.
-- **Kategorie per użytkownik** — pełna izolacja kategorii pomiędzy kontami oraz automatyczne tworzenie zestawu 8 kategorii startowych przy rejestracji.
-- **Interfejs Mobile-First i Dark Mode** — dolna nawigacja mobilna (`bottom-nav`), obsługa jasnego i ciemnego motywu synchronizowanego na żywo z wykresami Chart.js oraz udogodnienia dostępności (ARIA, tabele danych pod wykresami).
+## My Contribution — Data Expert
 
----
+As a member of the Centus project team, my primary responsibilities focused on relational databases and data management.
 
-## Stos technologiczny
+My contributions include:
 
-| Warstwa | Technologie |
-| :--- | :--- |
-| **Backend** | Python 3, Django 5.0.6, `django-crispy-forms`, `crispy-bootstrap5`, `python-dotenv` |
-| **Baza danych** | **PostgreSQL** (`psycopg[binary] 3.3.10`) jako docelowy silnik + automatyczny fallback **SQLite** |
-| **Frontend i UI** | Bootstrap 5.3, Bootstrap Icons, Chart.js 4.4, CSS Custom Properties (Dark/Light Mode) |
-| **AI i OCR** | Google Gemini REST API (`systemInstruction`, `responseSchema`, `thinkingConfig`), Pillow (przetwarzanie obrazów) |
-| **Testy** | `django.test.TestCase`, `unittest.mock` |
+- Preparing SQL audit queries for the original SQLite database.
+- Working on the transition from SQLite to PostgreSQL.
+- Configuring Django's database connection using Psycopg and environment variables.
+- Applying database schema migrations.
+- Verifying application compatibility with both SQLite and PostgreSQL.
+- Running automated tests on both database engines (10/10 tests passed on each).
+- Contributing to the implementation of monthly budget limits.
 
----
+The project was developed collaboratively, with AI-assisted development used during implementation.
 
-## Struktura projektu
+## Key Features
+
+- **Transaction management** — tracking income, expenses and balances, with filtering and pagination.
+- **Financial analytics** — interactive charts and financial summaries using Chart.js.
+- **Monthly budget limits** — category-based spending limits and budget progress tracking.
+- **Subscription management** — recurring monthly and annual payments, financial calendar and subscription management.
+- **User-specific categories** — individual categories and automatic creation of default categories upon registration.
+- **AI-powered receipt scanning** — extraction of receipt information using Google Gemini and Pillow.
+- **AI-powered financial recommendations** — personalised savings recommendations with database caching and a rule-based alternative.
+- **Responsive interface** — mobile-friendly design with light and dark modes.
+
+## Technology Stack
+
+| Layer | Technologies |
+|---|---|
+| Backend | Python, Django 5.0.6 |
+| Database | PostgreSQL, SQLite |
+| Database integration | Psycopg, Django ORM |
+| Frontend | Bootstrap 5.3, Bootstrap Icons, Chart.js 4.4 |
+| AI and OCR | Google Gemini REST API, Pillow |
+| Configuration | python-dotenv |
+| Testing | Django TestCase, unittest.mock |
+| Version control | Git, GitHub |
+
+## Database Architecture
+
+The application supports two relational database engines:
+
+- **PostgreSQL** — the target database engine.
+- **SQLite** — a lightweight alternative for local development and demonstration.
+
+The database engine is selected through environment variables.
+
+### Main Application Models
+
+| Model | Purpose |
+|---|---|
+| Category | User-specific income and expense categories |
+| Transaction | Financial transactions |
+| BudgetLimit | Monthly spending limits |
+| Subscription | Recurring payments |
+| Receipt | Uploaded receipts and extracted information |
+| CachedRecommendation | Cached AI-generated financial recommendations |
+
+### Database Features
+
+- Primary and foreign keys.
+- Relational data modelling.
+- CHECK and UNIQUE constraints.
+- Database indexes.
+- Django schema migrations.
+- Environment-based database configuration.
+
+### SQL Audit
+
+The original SQLite database audit queries are available in:
+
+[SQLite database audit queries](docs/database/audit_queries_sqlite.sql)
+
+## Project Structure
 
 ```text
 centus/
 ├── core/
-│   ├── settings.py          # Konfiguracja Django, PostgreSQL/SQLite, .env, Gemini AI
-│   ├── urls.py              # Główny routing (admin, accounts, finance, media)
-│   ├── asgi.py / wsgi.py    # Punkty wejścia serwerów aplikacyjnych
+│   ├── settings.py
+│   ├── urls.py
+│   ├── asgi.py
+│   └── wsgi.py
 ├── finance/
-│   ├── models.py            # Category, Transaction, BudgetLimit, Subscription, Receipt, CachedRecommendation
-│   ├── views.py             # Widoki aplikacji, analityka, kalendarz, OCR i rekomendacje
-│   ├── forms.py             # Formularze Django z walidacją domenową i formatami dat HTML5
-│   ├── ai_service.py        # Zunifikowany klient Gemini REST API (OCR + rekomendacje + maskowanie PII)
-│   ├── recommendations.py   # Silnik rekomendacji AI z cache SHA-256 i fallbackiem regułowym
-│   ├── admin.py             # Rejestracja wszystkich modeli w Django Admin
-│   ├── apps.py              # Konfiguracja aplikacji i warstwa kompatybilności Python 3.14
-│   ├── urls.py              # Routing modułu finance
-│   ├── tests.py             # Pakiet testów jednostkowych i integracyjnych
-│   └── migrations/          # Migracje schematu i integralności bazy (0001–0010)
+│   ├── models.py
+│   ├── views.py
+│   ├── forms.py
+│   ├── ai_service.py
+│   ├── recommendations.py
+│   ├── admin.py
+│   ├── apps.py
+│   ├── urls.py
+│   ├── tests.py
+│   └── migrations/
 ├── templates/
-│   ├── base.html            # Szablon bazowy (nawigacja desktop/mobile, Dark Mode, alerty)
-│   ├── finance/             # Widoki modułu finansowego, paragonów i subskrypcji
-│   └── registration/        # Logowanie i rejestracja
-├── .env.example             # Szablon zmiennych środowiskowych
-├── manage.py                # Narzędzie CLI Django
-└── requirements.txt         # Zależności Pythona
+│   ├── base.html
+│   ├── finance/
+│   └── registration/
+├── docs/
+│   └── database/
+│       └── audit_queries_sqlite.sql
+├── .env.example
+├── .gitignore
+├── manage.py
+└── requirements.txt
 ```
 
----
+## Installation and Setup
 
-## Instrukcja uruchomienia
+### Requirements
 
-### 1. Klonowanie i środowisko wirtualne
+- Python 3.13 (tested version)
+- Git
+- PostgreSQL (optional)
+- Google Gemini API key (optional)
+
+### 1. Clone the Repository
+
+```bash
+git clone https://github.com/hex-hexnn/centus.git
+cd centus
+git switch docs/portfolio
+```
+
+### 2. Create a Virtual Environment
 
 **Windows (PowerShell):**
+
 ```powershell
-cd centus
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 pip install -r requirements.txt
 ```
 
 **Linux / macOS:**
+
 ```bash
-cd centus
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
 ```
 
-### 2. Konfiguracja pliku `.env`
+### 3. Configure Environment Variables
 
-Skopiuj plik `.env.example` do `.env` w katalogu `centus/` i uzupełnij wybrane zmienne:
+Copy the example configuration file.
+
+**Windows (PowerShell):**
 
 ```powershell
 Copy-Item .env.example .env
 ```
 
-| Zmienna | Domyślna wartość | Opis |
-| :--- | :--- | :--- |
-| `SECRET_KEY` | klucz deweloperski | Tajny klucz kryptograficzny Django (wymagany unikalny w produkcji). |
-| `DEBUG` | `1` | Tryb debugowania (`1`/`0`). |
-| `ALLOWED_HOSTS` | `localhost,127.0.0.1` | Lista dozwolonych hostów rozdzielona przecinkami. |
-| `USE_POSTGRESQL` | `0` | Ustaw `1`, aby połączyć z PostgreSQL; `0` wymusza fallback do lokalnego SQLite (`db.sqlite3`). |
-| `DB_NAME` | `centus` | Nazwa bazy danych PostgreSQL. |
-| `DB_USER` | `centus_app` | Użytkownik PostgreSQL. |
-| `DB_PASSWORD` | *(puste)* | Hasło użytkownika PostgreSQL. |
-| `DB_HOST` / `DB_PORT` | `localhost` / `5432` | Adres i port serwera PostgreSQL. |
-| `GEMINI_API_KEY` | *(puste)* | Klucz API z Google AI Studio (`AIza...`). Bez niego aplikacja działa w trybie regułowym. |
-| `GEMINI_MODEL` | `gemini-2.5-flash-lite` | Model używany do generowania rekomendacji oszczędnościowych. |
-| `GEMINI_OCR_MODEL` | `gemini-2.5-flash` | Model multimodalny używany do odczytu zdjęć paragonów. |
-| `GEMINI_USE_VERTEX` | `0` | Opcjonalnie ustaw `1`, jeśli używasz klucza Vertex AI Express Mode (`aiplatform.googleapis.com`). |
+**Linux / macOS:**
 
-### 3. Migracje bazy danych i uruchomienie serwera
+```bash
+cp .env.example .env
+```
 
-```powershell
+Generate a local Django secret key:
+
+```bash
+python -c "from django.core.management.utils import get_random_secret_key; print(get_random_secret_key())"
+```
+
+Place the generated value in the `SECRET_KEY` variable in your local `.env` file.
+
+### 4. Select a Database Engine
+
+#### SQLite — Recommended for a Quick Demo
+
+Set the following variable in `.env`:
+
+```dotenv
+USE_POSTGRESQL=0
+```
+
+No additional database installation is required.
+
+#### PostgreSQL
+
+Install PostgreSQL and create a database and a dedicated database user with the necessary permissions.
+
+Configure the connection in `.env`:
+
+```dotenv
+USE_POSTGRESQL=1
+DB_NAME=centus
+DB_USER=centus_app
+DB_PASSWORD=your_local_password
+DB_HOST=localhost
+DB_PORT=5432
+DB_CONN_MAX_AGE=60
+```
+
+Replace the example values with your local PostgreSQL configuration.
+
+### 5. Apply Database Migrations
+
+```bash
 python manage.py migrate
+```
+
+### 6. Start the Application
+
+```bash
 python manage.py runserver
 ```
 
-Aplikacja będzie dostępna pod adresem: **http://127.0.0.1:8000/**
+Open the application in your browser:
 
-*(Opcjonalnie) Aby utworzyć konto administratora do panelu `/admin/`:*
-```powershell
+`http://127.0.0.1:8000/`
+
+Register a new account to start using the application.
+
+Optionally, create an administrator account:
+
+```bash
 python manage.py createsuperuser
 ```
 
----
+## Environment Variables
 
-## Testy automatyczne
+| Variable | Description |
+|---|---|
+| `SECRET_KEY` | Django secret key |
+| `DEBUG` | Development debug mode |
+| `ALLOWED_HOSTS` | Allowed application hosts |
+| `USE_POSTGRESQL` | Database engine selection |
+| `DB_NAME` | PostgreSQL database name |
+| `DB_USER` | PostgreSQL username |
+| `DB_PASSWORD` | PostgreSQL password |
+| `DB_HOST` | PostgreSQL server address |
+| `DB_PORT` | PostgreSQL server port |
+| `DB_CONN_MAX_AGE` | Database connection lifetime |
+| `GEMINI_API_KEY` | Optional Google Gemini API key |
+| `GEMINI_MODEL` | AI recommendation model |
+| `GEMINI_OCR_MODEL` | Receipt scanning model |
+| `GEMINI_USE_VERTEX` | Optional Vertex AI endpoint selection |
 
-Pakiet testów w `finance/tests.py` weryfikuje m.in. izolację danych między użytkownikami (brak IDOR), integralność ograniczeń bazodanowych, działanie cache'owania rekomendacji AI (z zamockowanym klientem Gemini), maskowanie PII, multimodalny OCR paragonów oraz poprawne renderowanie wszystkich widoków UI:
+The core financial management features can be used without a Gemini API key. AI-powered receipt scanning requires API access, while financial recommendations support a rule-based alternative.
 
-```powershell
+## Automated Tests
+
+The existing test suite covers:
+
+- Model validation.
+- User-specific category validation.
+- Budget limit validation.
+- Subscription management.
+- AI recommendation caching.
+- Sensitive information masking.
+- Receipt processing with mocked API responses.
+- Application view rendering.
+
+Run the tests using:
+
+```bash
 python manage.py check
 python manage.py test --verbosity=2
 ```
+
+When using PostgreSQL, the configured database user must have the necessary permissions to create a test database.
+
+### Test Results
+
+| Database Engine | Tests Passed | Result |
+|---|---|---|
+| SQLite | 10/10 | PASS |
+| PostgreSQL 17 | 10/10 | PASS |
+
+## Known Limitations
+
+- Centus is an academic team project intended for local development and demonstration.
+- Production deployment would require additional security configuration.
+- Some business rules, including category ownership consistency, are enforced at the application level rather than fully at the database level.
+- AI-powered features depend on external API availability.
+
+## Project Information
+
+**Project type:** Collaborative university project  
+**University:** WSB Merito University  
+**My role:** Data Expert  
+**Primary focus:** SQL, relational databases and database integration
